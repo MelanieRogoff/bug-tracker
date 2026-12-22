@@ -1,0 +1,81 @@
+# STEP 1: Give it a name
+name: CI
+
+# STEP 2: Inform when to run - for this, runs everytime we push to main
+on: 
+  push:
+    branches:
+      - main
+  # Can run this direct to main
+  workflow_dispatch:
+
+  # Run different jobs (ie: unit tests)
+jobs:
+  unit-tests-backend:
+    # Want this to run on ubuntu-latest runner, add steps the job needs to go through
+    runs-on: ubuntu-latest
+    steps: 
+      #  This just checks out the repository to check out - checkout the src code
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with: 
+          go-version: "1.21"
+          cache-dependency-path: bugtracker-backend/go.sum
+
+      - name: Install go-junit-report
+        run: go install github.com/jstemmer/go-junit-report/v2@latest
+
+      - name: Execute Backend Unit Tests
+        working-directory: ./bugtracker-backend
+        # Specify which shell cmds to run
+        run: | 
+          go test -json -coverprofile=coverage.out -covermode=atomic ./...
+          go tool cover -func=coverage.out > coverage.txt
+
+          echo "## Go Test Coverage Report" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          cat coverage.txt >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+          go test -v ./... 2>&1 | go-junit-report > test-results.xml
+
+      - name: Publish BE Test Results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: BE Unit Tests Report
+          path: bugtracker-backend/test-results.xml
+          reporter: jest-junit
+
+  unit-tests-frontend:
+    # needs: states what test must complete first
+    needs: unit-tests-backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: bugtracker-frontend/package-lock.json
+
+
+      - name: Execute Frontend Unit Tests
+        working-directory: ./bugtracker-frontend
+        run: |
+          npm ci
+          npm test
+
+        # Each of these blocks are different step blocks!
+      - name: Publish FE Test Results
+        uses: dorny/test-reporter@v1
+        # if: always() specifies to always run
+        if: always()
+        with:
+          name: FE Unit Tests Report
+          path: bugtracker-frontend/test-results.xml
+          reporter: jest-junit
