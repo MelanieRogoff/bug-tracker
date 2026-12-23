@@ -127,7 +127,7 @@ jobs:
             ```
 
   # Below allows us to run api tests in GH actions piepline
-  api-tests:
+  api-e2e-tests:
     needs: [unit-tests-backend, unit-tests-frontend]
     runs-on: ubuntu-latest
 
@@ -145,6 +145,17 @@ jobs:
         run: | 
           npm ci
           npx playwright test
+
+      - name: Run E2E Tests
+        working-directory: ./tests-e2e
+        #  Set env vars by doing this:
+        # env:
+          # CI: "1"
+        run: |
+          npm ci
+          npx playwright install
+          npx plawyright test
+
 
     #  Add a step to shut down the application
       - name: Shut Down Application
