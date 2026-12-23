@@ -57,6 +57,8 @@ jobs:
 
   unit-tests-frontend:
     runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.test-frontend.outputs.report }}
     steps:
       - uses: actions/checkout@v4
       
@@ -69,6 +71,7 @@ jobs:
 
 
       - name: Execute Frontend Unit Tests
+        id: test-frontend
         working-directory: ./bugtracker-frontend
         run: |
           npm ci
@@ -79,8 +82,11 @@ jobs:
           cat full_output.txt >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
 
+          echo "report<<EOF" >> $GITHUB_OUTPUT
+          cat full_output.txt >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
 
-        # Each of these blocks are different step blocks!
+
       - name: Publish FE Test Results
         uses: dorny/test-reporter@v1
         # if: always() specifies to always run
@@ -93,7 +99,7 @@ jobs:
   # Allows for comments to be added if there's a PR
   create-coverage-comment:
     if: github.event_name == 'pull_request'
-    needs: [unit-tests-backend]
+    needs: [unit-tests-backend, unit-tests-frontend]
     runs-on: ubuntu-latest
     # Need to give permissions for comments
     permissions:
@@ -108,5 +114,14 @@ jobs:
             ```
             ${{ needs.unit-tests-backend.outputs.coverage }}
 
-            ```    
-  
+            ```
+      - name: Create Frontend Coverage Comment
+        uses: peter-evans/create-or-update-comment@v4
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          body: |
+            ## Frontend Test Coverage Report
+            ```
+            ${{ needs.unit-tests-frontend.outputs.coverage }}
+
+            ```
