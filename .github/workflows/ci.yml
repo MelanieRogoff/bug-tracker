@@ -235,13 +235,13 @@ jobs:
 
       - name: Deploy Backend
         env: 
-          FLY_API_TOKENL ${{ secrets.FLY_API_TOKEN }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         working-directory: ./bugtracker/backend
         run: flyctl deploy -c fly.staging.toml --remote-only
 
       - name: Deploy Frontend
         env: 
-          FLY_API_TOKENL ${{ secrets.FLY_API_TOKEN }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         working-directory: ./bugtracker/frontend
         run: flyctl deploy -c fly.staging.toml --remote-only
         
@@ -262,12 +262,12 @@ jobs:
       - name: Run Post Deployment Tests
         working-directory: ./tests-e2e
         env:
-          PLAYWRIGHT_TEST_BASE_URL = "https://bugtracker-staging-melanie-r.fly.dev"
+          PLAYWRIGHT_TEST_BASE_URL: "https://bugtracker-staging-melanie-r.fly.dev"
         run: |
           npx playwright test
 
       - name: Upload Post Deployment Test Report
-        if: always();
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: post-deployment-test-playwright-report
