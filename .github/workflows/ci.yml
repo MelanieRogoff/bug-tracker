@@ -6,16 +6,18 @@ on:
   push:
     branches:
       - main
-  # Can run this direct to main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
   # Run different jobs (ie: unit tests)
 jobs:
   unit-tests-backend:
-    # Want this to run on ubuntu-latest runner, add steps the job needs to go through
     runs-on: ubuntu-latest
+    outputs:
+      coverage: ${{ steps.test-backend.outputs.report }}
     steps: 
-      #  This just checks out the repository to check out - checkout the src code
       - uses: actions/checkout@v4
 
       - name: Set up Go
@@ -28,8 +30,8 @@ jobs:
         run: go install github.com/jstemmer/go-junit-report/v2@latest
 
       - name: Execute Backend Unit Tests
+        id: test-backend
         working-directory: ./bugtracker-backend
-        # Specify which shell cmds to run
         run: | 
           go test -json -coverprofile=coverage.out -covermode=atomic ./...
           go tool cover -func=coverage.out > coverage.txt
@@ -38,6 +40,10 @@ jobs:
           echo '```' >> $GITHUB_STEP_SUMMARY
           cat coverage.txt >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
+
+          echo "report<<EOF" >> $GITHUB_OUTPUT
+          cat coverage.txt >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
 
           go test -v ./... 2>&1 | go-junit-report > test-results.xml
 
@@ -50,8 +56,6 @@ jobs:
           reporter: jest-junit
 
   unit-tests-frontend:
-    # needs: states what test must complete first
-    needs: unit-tests-backend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,3 +89,24 @@ jobs:
           name: FE Unit Tests Report
           path: bugtracker-frontend/test-results.xml
           reporter: jest-junit
+
+  # Allows for comments to be added if there's a PR
+  create-coverage-comment:
+    if: github.event_name == 'pull_request'
+    needs: [unit-tests-backend]
+    runs-on: ubuntu-latest
+    # Need to give permissions for comments
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Create Backend Coverage Comment
+        uses: peter-evans/create-or-update-comment@v4
+        with:
+          issue-number: ${{ github.event.pull_request.number }}
+          body: |
+            ## Backend Test Coverage Report
+            ```
+            ${{ needs.unit-tests-backend.outputs.coverage }}
+
+            ```    
+  
