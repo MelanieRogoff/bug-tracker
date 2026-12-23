@@ -127,7 +127,7 @@ jobs:
             ```
 
   # Below allows us to run api tests in GH actions piepline
-  api-e2e-tests:
+  api-e2e-perf-tests:
     needs: [unit-tests-backend, unit-tests-frontend]
     runs-on: ubuntu-latest
 
@@ -156,8 +156,15 @@ jobs:
           npx playwright install
           npx plawyright test
 
+      - name: Setup K6
+        uses: grafana/setup-k6-action@v1
 
-    #  Add a step to shut down the application
+      - name: Run Performance Test
+        uses: grafana/run-k6-action@v1
+        with:
+          path: tests-perf/script.js
+          flags: --out json=summary.json
+
       - name: Shut Down Application
         run: docker compose down
 
