@@ -154,7 +154,7 @@ jobs:
         run: |
           npm ci
           npx playwright install
-          npx plawyright test
+          npx playwright test
 
       - name: Setup K6
         uses: grafana/setup-k6-action@v1
