@@ -173,7 +173,7 @@ pipeline {
                 FLY_API_TOKEN = credentials('FLY_API_TOKEN')
                 FLYCTL_INSTALL = "${env.WORKSPACE.replaceAll(' ', '')}/.fly"
                 PATH = "$FLYCTL_INSTALL/bin:${PATH}"
-                HOME = '${WORKSPACE}'
+                HOME = "${env.WORKSPACE}"
             }
             stages {
                 stage('Install Flyctl') {
@@ -196,6 +196,39 @@ pipeline {
                             sh 'flyctl deploy -c fly.staging.toml --remote-only'
                         }
                     }
+                }
+            }
+        }
+        stage('Post Deployment Tests') {
+            when {
+                expression {
+                    return env.GIT_BRANCH == 'origin/main'
+                }
+            }
+            agent {
+                docker {
+                    image 'mcr.microsoft.com/playwright:v1.66.1-jammy'
+                    reuseNode true
+                    args '-u 0'
+                }
+            }
+            environment {
+                PLAYWRIGHT_TEST_BASE_URL = "https://bugtracker-staging-melanie-r.fly.dev"
+            }
+            steps {
+                dir('tests-e2e') {
+                    sh 'npm ci'
+                    sh 'npx playwright test'
+                }
+            }
+            post {
+                always {
+                    junit 'tests-e2e/test-results/results.xml'
+                    publishHTML target: [
+                        reportDir: 'tests-e2e/playwright-report',
+                        reportFiles: 'index.html',
+                        reportName: 'Playwright Post-Deployment Test Report'
+                    ]
                 }
             }
         }
